@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
 import { useAppearance } from '@/features/appearance/useAppearance'
-import { layout, lineWidth, palette, radius, fontSize } from '@/constants/theme'
+import { layout, lineWidth, palette, radius, fontSize, typeface } from '@/constants/theme'
 import { glow, withAlpha } from '@/utils/glow'
 
 type Props = {
@@ -59,8 +59,9 @@ const styles = StyleSheet.create({
   label: {
     color: palette.text,
     fontSize: fontSize.body,
-    fontWeight: '600',
+    ...typeface.heading,
     letterSpacing: 0.5,
+    ...typeface.body,
   },
   labelInactive: {
     color: palette.muted,

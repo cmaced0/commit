@@ -17,3 +17,36 @@ export function mix(base: string, tint: string, amount: number): string {
   const out = a.map((v, i) => Math.round(v + (b[i] - v) * t))
   return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('')
 }
+
+// WCAG relative luminance, 0 (black) to 1 (white)
+function channel(v: number): number {
+  const c = v / 255
+  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+}
+
+export function luminance(hex: string): number {
+  const p = parse(hex)
+  if (!p) return 0
+  return 0.2126 * channel(p[0]) + 0.7152 * channel(p[1]) + 0.0722 * channel(p[2])
+}
+
+// WCAG contrast ratio, 1 (identical) to 21 (black on white)
+export function contrast(a: string, b: string): number {
+  const la = luminance(a)
+  const lb = luminance(b)
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+// Returns `color` unchanged when it already reads well on `bg`, otherwise the closest
+// lighter version that does (default: WCAG AA for normal text, 4.5). Use it for any
+// TEXT drawn in a palette color. Outlines and glows can stay the pure neon.
+// It only ever lightens, so `bg` must be a dark surface (every surface in this app is).
+export function readable(color: string, bg: string, min = 4.5): string {
+  if (!parse(color) || !parse(bg)) return color
+  let out = color
+  for (let i = 1; i <= 20 && contrast(out, bg) < min; i++) {
+    out = mix(color, '#FFFFFF', i * 0.05)
+  }
+  return out
+}

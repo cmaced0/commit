@@ -2,21 +2,29 @@ import { useCallback, useRef } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Href, useFocusEffect, useRouter } from 'expo-router'
 import { NeonButton } from '@/components/ui/NeonButton'
+import { PanelGrid } from '@/components/ui/PanelGrid'
+import { usePanelFill } from '@/components/ui/CabinetFrame'
 import { useAppearance } from '@/features/appearance/useAppearance'
 import { useAuth } from '@/features/auth/hooks'
 import { RoomCard } from '@/features/rooms/RoomCard'
+import { RoomsEmpty } from '@/features/rooms/RoomsEmpty'
 import { useRooms } from '@/features/rooms/useRooms'
-import { fontSize, layout, lineWidth, palette, radius, spacing } from '@/constants/theme'
-import { glow } from '@/utils/glow'
+import { fontSize, layout, lineWidth, palette, radius, spacing, typeface } from '@/constants/theme'
+import { readable } from '@/utils/color'
 
-// The rooms page (the "/" route). Shows a big plus when the person is in no rooms,
-// otherwise the list of rooms they belong to. Joining a room happens through an
-// invite link, so there is no "browse all rooms" here.
+// The rooms page (the "/" route). A primer when the person is in no rooms, otherwise the
+// list of rooms they belong to. Joining happens through an invite link, so there is no
+// "browse all rooms" here. Sign out lives in the cabinet's control deck, not on this page.
 export default function Rooms() {
   const router = useRouter()
   const { primary, secondary } = useAppearance()
-  const { session, signOut } = useAuth()
+  const fill = usePanelFill()
+  const { session } = useAuth()
   const { rooms, loading, error, refresh } = useRooms(session?.user.id)
+
+  // Text in palette colors is lightened when needed so it reads on every palette.
+  const secondaryText = readable(secondary, fill)
+  const mutedText = readable(palette.muted, fill)
 
   // Reload when coming back to this page (for example after creating a room).
   // The first focus is skipped because useRooms already loads on mount.
@@ -31,7 +39,7 @@ export default function Rooms() {
     }, [refresh])
   )
 
-  // The create-room page does not exist yet, so this lands on the 404 until it is built.
+  // /room/new is a placeholder page until the real create-room form is built.
   const createRoom = () => router.push('/room/new' as Href)
 
   let body
@@ -39,12 +47,15 @@ export default function Rooms() {
     body = (
       <View style={styles.center}>
         <ActivityIndicator color={primary} />
+        <Text style={[styles.note, { color: mutedText }, styles.loadingNote]}>
+          Loading your rooms…
+        </Text>
       </View>
     )
   } else if (error && rooms.length === 0) {
     body = (
       <View style={styles.center}>
-        <Text style={styles.message} accessibilityRole="alert">
+        <Text style={[styles.message, { color: palette.danger }]} accessibilityRole="alert">
           {error}
         </Text>
         <View style={styles.retry}>
@@ -53,43 +64,42 @@ export default function Rooms() {
       </View>
     )
   } else if (rooms.length === 0) {
-    body = (
-      <View style={styles.center}>
-        <Pressable
-          onPress={createRoom}
-          accessibilityRole="button"
-          accessibilityLabel="Create a room"
-          style={[styles.plus, { borderColor: primary }, glow(primary, 'focus')]}
-        >
-          <Text style={[styles.plusGlyph, { color: primary }]}>+</Text>
-        </Pressable>
-        <Text style={styles.heading} maxFontSizeMultiplier={layout.maxFontScale}>
-          Create a room
-        </Text>
-        <Text style={styles.message} maxFontSizeMultiplier={layout.maxFontScale}>
-          Rooms you are invited to will show up here too.
-        </Text>
-      </View>
-    )
+    body = <RoomsEmpty onCreate={createRoom} />
   } else {
     body = (
       <FlatList
         data={rooms}
         keyExtractor={(room) => room.id}
         contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.headerTitle} maxFontSizeMultiplier={layout.maxFontScale}>
+              Your rooms
+            </Text>
+            <Text style={[styles.headerCount, { color: secondaryText }]}>
+              {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
+            </Text>
+          </View>
+        }
         ItemSeparatorComponent={() => <View style={styles.gap} />}
         renderItem={({ item }) => (
           <RoomCard room={item} onPress={() => router.push(`/room/${item.id}` as Href)} />
         )}
         ListFooterComponent={
-          <Pressable
-            onPress={createRoom}
-            accessibilityRole="button"
-            accessibilityLabel="Create a room"
-            style={[styles.newRoom, { borderColor: secondary }]}
-          >
-            <Text style={[styles.newRoomText, { color: secondary }]}>+ New room</Text>
-          </Pressable>
+          <View>
+            <Pressable
+              onPress={createRoom}
+              accessibilityRole="button"
+              accessibilityLabel="Create a room"
+              style={[styles.newRoom, { borderColor: secondary }]}
+            >
+              <Text style={[styles.newRoomText, { color: secondaryText }]}>+ New room</Text>
+            </Pressable>
+            <Text style={[styles.tip, { color: mutedText }]} maxFontSizeMultiplier={layout.maxFontScale}>
+              Got an invite link? Open it on this device to join that room.
+            </Text>
+          </View>
         }
       />
     )
@@ -97,85 +107,46 @@ export default function Rooms() {
 
   return (
     <View style={styles.root}>
-      <View style={styles.body}>{body}</View>
-
-      {/* Temporary: keeps the login loop testable. Move into the options page later. */}
-      <Pressable onPress={signOut} hitSlop={10} style={styles.signOut} accessibilityRole="button">
-        <Text style={[styles.signOutText, { color: secondary }]}>Sign out</Text>
-      </Pressable>
+      {/* Faint grid behind everything, so short lists and empty states are not dead space */}
+      <PanelGrid />
+      {body}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  body: {
-    flex: 1,
-  },
+  root: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
-  plus: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: lineWidth,
-    backgroundColor: palette.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
+  loadingNote: { marginTop: spacing.md },
+  note: { ...typeface.body, fontSize: 15, textAlign: 'center' },
+  message: { ...typeface.body, fontSize: 15, textAlign: 'center' },
+  retry: { width: '100%', marginTop: spacing.lg },
+  list: { padding: spacing.md },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.xs,
   },
-  plusGlyph: {
-    fontSize: 56,
-    fontWeight: '300',
-    lineHeight: 62,
-  },
-  heading: {
-    color: palette.text,
-    fontSize: fontSize.body + 3,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginBottom: spacing.sm,
-  },
-  message: {
-    color: palette.muted,
-    fontSize: 15,
-    textAlign: 'center',
-  },
-  retry: {
-    width: '100%',
-    marginTop: spacing.lg,
-  },
-  list: {
-    padding: spacing.md,
-  },
-  gap: {
-    height: spacing.md,
-  },
+  headerTitle: { ...typeface.body, color: palette.text, fontSize: fontSize.body + 3 },
+  headerCount: { ...typeface.body, fontSize: 14 },
+  gap: { height: spacing.md },
   newRoom: {
     minHeight: layout.controlHeight,
     marginTop: spacing.md,
     borderWidth: lineWidth,
     borderStyle: 'dashed',
     borderRadius: radius.lg,
+    backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  newRoomText: {
-    fontSize: fontSize.body,
-    fontWeight: '600',
-  },
-  signOut: {
-    alignSelf: 'center',
-    paddingVertical: spacing.sm,
-  },
-  signOutText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  newRoomText: { ...typeface.body, fontSize: fontSize.body },
+  tip: { ...typeface.body, fontSize: 13, textAlign: 'center', marginTop: spacing.md },
 })

@@ -4,19 +4,17 @@
 // Layout, top to bottom, inside the safe areas:
 //   marquee zone  ->  center panel (rounded rectangle)  ->  deck zone
 //
-// Four straight "legs" leave the panel's four corners and run outward until they
-// leave the screen. The leg and the panel side it continues meet at `joinAngle`
-// degrees (180 = a straight continuation, 160 = leaning out by 20 degrees).
-// The marquee is the area between the two upper legs, the deck the area between the
-// two lower legs. They have no outer borders: the only glowing lines are the panel's
-// outline and the four legs.
-
-type Point = [number, number]
+// The only drawn lines are the panel's outline and four "legs" that continue its
+// sides past the corners and run off the screen. Everything outside the panel is just
+// the page background: the marquee and deck are areas, not filled shapes.
+//
+// Each leg leaves the panel's side tangentially, exactly where the corner's arc begins,
+// and bends out by (180 - joinAngle) degrees over a short curve. The corner arc and the
+// leg both start from that same point going the same way, so they read as one shape
+// (like a rail switch) instead of a line stuck onto a curve.
 
 export type CabinetGeometry = {
   panel: { x: number; y: number; w: number; h: number; r: number }
-  marqueePoints: string // polygon for the marquee fill
-  deckPoints: string // polygon for the deck fill
   linePath: string // panel outline plus the four legs, as ONE path so every line matches
   marqueeZone: { top: number; bottom: number } // where marquee content can sit
   deckZone: { top: number; bottom: number } // where deck content can sit
@@ -31,12 +29,18 @@ type Input = {
   marqueeShare: number
   panelShare: number
   deckShare: number
+  minMarquee: number // the marquee zone never gets shorter than this
+  minDeck: number // the deck zone never gets shorter than this
   radius: number
   joinAngle: number // degrees between a panel side and the leg continuing from it
 }
 
+type Point = [number, number]
+
 // How far past the screen edge the legs are drawn, so the stroke caps are never visible
 const OVERSHOOT = 24
+// Length of the curve where a leg bends away from the panel side
+const BEND = 8
 
 const n = (v: number) => v.toFixed(2)
 const pt = ([x, y]: Point) => `${n(x)},${n(y)}`
@@ -45,36 +49,38 @@ export function cabinetGeometry(i: Input): CabinetGeometry {
   const innerH = Math.max(0, i.height - i.insetTop - i.insetBottom)
   const total = i.marqueeShare + i.panelShare + i.deckShare
 
-  const top = i.insetTop + (innerH * i.marqueeShare) / total
-  const ph = (innerH * i.panelShare) / total
-  const bottom = top + ph
+  // Zones follow the shares, but never drop below a usable minimum (short screens,
+  // landscape). The panel takes whatever is left.
+  const marqueeH = Math.max(i.minMarquee, (innerH * i.marqueeShare) / total)
+  const deckH = Math.max(i.minDeck, (innerH * i.deckShare) / total)
+  const panelH = Math.max(0, innerH - marqueeH - deckH)
 
-  const pw = i.width * i.panelWidthRatio
-  const left = (i.width - pw) / 2
-  const right = left + pw
-  const r = Math.max(0, Math.min(i.radius, pw / 2, ph / 2))
+  const top = i.insetTop + marqueeH
+  const bottom = top + panelH
 
-  // 180 would be a vertical leg, much below 100 would be nearly flat
-  const join = Math.min(180, Math.max(100, i.joinAngle))
-  const slope = Math.tan(((180 - join) * Math.PI) / 180) // sideways travel per unit of height
+  const panelW = i.width * i.panelWidthRatio
+  const left = (i.width - panelW) / 2
+  const right = left + panelW
+  const r = Math.max(0, Math.min(i.radius, panelW / 2, panelH / 2))
 
-  // Each leg starts on the corner's arc, at its 45 degree point, so it grows out of the
-  // curve instead of leaving a gap at the sharp corner.
-  const off = r * (1 - Math.SQRT1_2)
-  const tl: Point = [left + off, top + off]
-  const tr: Point = [right - off, top + off]
-  const bl: Point = [left + off, bottom - off]
-  const br: Point = [right - off, bottom - off]
+  // 180 would be a straight vertical leg, 130 (the clamp below) is the most lean allowed
+  const join = Math.min(180, Math.max(130, i.joinAngle))
+  const lean = ((180 - join) * Math.PI) / 180
+  const sin = Math.sin(lean)
+  const cos = Math.cos(lean)
 
-  // Upper legs lean out to the left and right while going up
-  const up = tl[1] + OVERSHOOT
-  const eTL: Point = [tl[0] - up * slope, -OVERSHOOT]
-  const eTR: Point = [tr[0] + up * slope, -OVERSHOOT]
-
-  // Lower legs lean out while going down
-  const down = i.height + OVERSHOOT - bl[1]
-  const eBL: Point = [bl[0] - down * slope, i.height + OVERSHOOT]
-  const eBR: Point = [br[0] + down * slope, i.height + OVERSHOOT]
+  // A leg: starts at `s` (where the corner arc begins on the panel side), keeps going
+  // straight for BEND, bends by `lean` over a quadratic curve, then runs straight to
+  // beyond the screen edge. `vy` is -1 going up, +1 going down; `hx` is -1 leaning
+  // left, +1 leaning right.
+  const leg = (s: Point, hx: -1 | 1, vy: -1 | 1): string => {
+    const p1: Point = [s[0], s[1] + vy * BEND]
+    const p2: Point = [p1[0] + hx * sin * BEND, p1[1] + vy * cos * BEND]
+    const targetY = vy < 0 ? -OVERSHOOT : i.height + OVERSHOOT
+    const t = Math.max(0, Math.abs(targetY - p2[1]) / cos)
+    const end: Point = [p2[0] + hx * sin * t, targetY]
+    return `M${pt(s)} Q${pt(p1)} ${pt(p2)} L${pt(end)}`
+  }
 
   const outline =
     `M${n(left + r)},${n(top)} H${n(right - r)} ` +
@@ -83,14 +89,15 @@ export function cabinetGeometry(i: Input): CabinetGeometry {
     `A${n(r)},${n(r)} 0 0 1 ${n(left)},${n(bottom - r)} V${n(top + r)} ` +
     `A${n(r)},${n(r)} 0 0 1 ${n(left + r)},${n(top)} Z`
 
-  const legs =
-    `M${pt(tl)} L${pt(eTL)} M${pt(tr)} L${pt(eTR)} ` +
-    `M${pt(bl)} L${pt(eBL)} M${pt(br)} L${pt(eBR)}`
+  const legs = [
+    leg([left, top + r], -1, -1),
+    leg([right, top + r], 1, -1),
+    leg([left, bottom - r], -1, 1),
+    leg([right, bottom - r], 1, 1),
+  ].join(' ')
 
   return {
-    panel: { x: left, y: top, w: pw, h: ph, r },
-    marqueePoints: [tl, eTL, eTR, tr].map(pt).join(' '),
-    deckPoints: [bl, eBL, eBR, br].map(pt).join(' '),
+    panel: { x: left, y: top, w: panelW, h: panelH, r },
     linePath: `${outline} ${legs}`,
     marqueeZone: { top: i.insetTop, bottom: top },
     deckZone: { top: bottom, bottom: i.height - i.insetBottom },

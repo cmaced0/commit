@@ -1,9 +1,17 @@
-import { ReactNode, useState } from 'react'
+import { memo, ReactNode, useMemo, useState } from 'react'
 import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native'
-import Svg, { Path, Polygon, Rect } from 'react-native-svg'
+import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppearance } from '@/features/appearance/useAppearance'
-import { cabinet, fontSize, layout, lineWidth, palette, spacing } from '@/constants/theme'
+import {
+  cabinet,
+  fontSize,
+  layout,
+  lineWidth,
+  palette,
+  spacing,
+  typeface,
+} from '@/constants/theme'
 import { cabinetGeometry } from '@/utils/cabinetGeometry'
 import { mix } from '@/utils/color'
 import { withAlpha } from '@/utils/glow'
@@ -12,7 +20,7 @@ type Props = {
   title: string
   left?: ReactNode // top-left slot (profile button)
   right?: ReactNode // top-right slot (options button)
-  deck?: ReactNode // bottom slot. The plate is always drawn; its content is optional.
+  deck?: ReactNode // bottom slot (control deck buttons)
   children: ReactNode // the center panel
 }
 
@@ -31,10 +39,45 @@ const GLOW_PASSES = [
   { width: 5, alpha: 0.22 },
 ] as const
 
-// The arcade-cabinet shell: a marquee on top with the title, a rounded center panel
-// for the page, and a control deck on the bottom. It has no product logic, so whatever
-// sits in the slots is decided by the layout that uses it. The frame never scrolls;
-// pages scroll inside the panel.
+type LinesProps = { path: string; width: number; height: number; color: string }
+
+// The only SVG in the frame. Memoized, so a title change or a page re-render never
+// redraws it: it updates only when the size, the path, or the palette changes.
+const CabinetLines = memo(function CabinetLines({ path, width, height, color }: LinesProps) {
+  return (
+    <View style={styles.layer}>
+      <Svg width={width} height={height}>
+        {GLOW_PASSES.map((pass) => (
+          <Path
+            key={pass.width}
+            d={path}
+            fill="none"
+            stroke={withAlpha(color, pass.alpha)}
+            strokeWidth={pass.width}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+        <Path
+          d={path}
+          fill="none"
+          stroke={color}
+          strokeWidth={lineWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
+  )
+})
+
+// The arcade-cabinet shell: a title zone on top, a rounded center panel for the page,
+// and a control-deck zone on the bottom. It has no product logic, so whatever sits in
+// the slots is decided by the layout that uses it. The frame never scrolls; pages
+// scroll inside the panel.
+//
+// Everything outside the panel is the plain page background. The panel is a normal
+// View with an opaque fill, and one SVG on top draws all the glowing lines.
 export function CabinetFrame({ title, left, right, deck, children }: Props) {
   const insets = useSafeAreaInsets()
   const { primary } = useAppearance()
@@ -42,25 +85,32 @@ export function CabinetFrame({ title, left, right, deck, children }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 })
 
   const onLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    setSize((s) => (s.w === width && s.h === height ? s : { w: width, h: height }))
+    // Whole pixels only, so sub-pixel changes (browser resizing) don't cause re-renders
+    const w = Math.round(e.nativeEvent.layout.width)
+    const h = Math.round(e.nativeEvent.layout.height)
+    setSize((s) => (s.w === w && s.h === h ? s : { w, h }))
   }
 
-  const g =
-    size.w > 0 && size.h > 0
-      ? cabinetGeometry({
-          width: size.w,
-          height: size.h,
-          insetTop: insets.top + spacing.sm,
-          insetBottom: insets.bottom + spacing.sm,
-          panelWidthRatio: cabinet.panelWidthRatio,
-          marqueeShare: cabinet.marqueeFlex,
-          panelShare: cabinet.panelFlex,
-          deckShare: cabinet.deckFlex,
-          radius: cabinet.panelRadius,
-          joinAngle: cabinet.joinAngle,
-        })
-      : null
+  const g = useMemo(
+    () =>
+      size.w > 0 && size.h > 0
+        ? cabinetGeometry({
+            width: size.w,
+            height: size.h,
+            insetTop: insets.top + spacing.sm,
+            insetBottom: insets.bottom + spacing.sm,
+            panelWidthRatio: cabinet.panelWidthRatio,
+            marqueeShare: cabinet.marqueeFlex,
+            panelShare: cabinet.panelFlex,
+            deckShare: cabinet.deckFlex,
+            minMarquee: cabinet.minMarquee,
+            minDeck: cabinet.minDeck,
+            radius: cabinet.panelRadius,
+            joinAngle: cabinet.joinAngle,
+          })
+        : null,
+    [size.w, size.h, insets.top, insets.bottom]
+  )
 
   // Marquee and deck content line up with the panel's width, so it never touches a leg
   const slot = g ? { left: g.panel.x + spacing.sm, width: g.panel.w - spacing.sm * 2 } : null
@@ -68,26 +118,7 @@ export function CabinetFrame({ title, left, right, deck, children }: Props) {
   return (
     <View style={[styles.root, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View style={styles.column} onLayout={onLayout}>
-        {/* Layer 1: fills (marquee, deck, panel) */}
-        {g ? (
-          <View style={styles.layer}>
-            <Svg width={size.w} height={size.h}>
-              <Polygon points={g.marqueePoints} fill={palette.bgRaised} />
-              <Polygon points={g.deckPoints} fill={palette.bgRaised} />
-              <Rect
-                x={g.panel.x}
-                y={g.panel.y}
-                width={g.panel.w}
-                height={g.panel.h}
-                rx={g.panel.r}
-                ry={g.panel.r}
-                fill={panelFill}
-              />
-            </Svg>
-          </View>
-        ) : null}
-
-        {/* Layer 2: content */}
+        {/* Marquee content */}
         {g && slot ? (
           <View
             style={[
@@ -112,6 +143,7 @@ export function CabinetFrame({ title, left, right, deck, children }: Props) {
           </View>
         ) : null}
 
+        {/* Deck content */}
         {g && slot ? (
           <View
             style={[
@@ -128,51 +160,28 @@ export function CabinetFrame({ title, left, right, deck, children }: Props) {
           </View>
         ) : null}
 
-        {/* The page. Always rendered so the navigator inside never remounts. */}
+        {/* The page. Always rendered, so the navigator inside never remounts. Until the
+            first measurement it is invisible. */}
         <View
           style={[
-            styles.panelContent,
+            styles.panel,
             g
               ? {
-                  left: g.panel.x + lineWidth,
-                  top: g.panel.y + lineWidth,
-                  width: g.panel.w - lineWidth * 2,
-                  height: g.panel.h - lineWidth * 2,
-                  borderRadius: Math.max(0, g.panel.r - lineWidth),
+                  left: g.panel.x,
+                  top: g.panel.y,
+                  width: g.panel.w,
+                  height: g.panel.h,
+                  borderRadius: g.panel.r,
                   backgroundColor: panelFill,
                 }
-              : styles.hidden,
+              : styles.unmeasured,
           ]}
         >
           {children}
         </View>
 
-        {/* Layer 3: lines, above the content so the glow also shows on the inner side */}
-        {g ? (
-          <View style={styles.layer}>
-            <Svg width={size.w} height={size.h}>
-              {GLOW_PASSES.map((pass) => (
-                <Path
-                  key={pass.width}
-                  d={g.linePath}
-                  fill="none"
-                  stroke={withAlpha(primary, pass.alpha)}
-                  strokeWidth={pass.width}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
-              <Path
-                d={g.linePath}
-                fill="none"
-                stroke={primary}
-                strokeWidth={lineWidth}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </View>
-        ) : null}
+        {/* Lines go above the content so their glow also shows on the inner side */}
+        {g ? <CabinetLines path={g.linePath} width={size.w} height={size.h} color={primary} /> : null}
       </View>
     </View>
   )
@@ -189,9 +198,13 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
   },
-  // Drawing layers sit over the whole column and never take touches
+  // The line layer covers the whole column and never takes touches
   layer: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     pointerEvents: 'none',
   },
   slot: {
@@ -210,22 +223,24 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+    ...typeface.heading,
     color: palette.text,
     fontSize: fontSize.brand - 4,
-    fontWeight: '700',
     letterSpacing: 1,
     textAlign: 'center',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 12,
   },
-  panelContent: {
+  panel: {
     position: 'absolute',
     overflow: 'hidden',
   },
-  hidden: {
-    left: 0,
+  unmeasured: {
+    position: 'absolute',
     top: 0,
-    width: 0,
-    height: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0,
   },
 })

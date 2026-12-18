@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Href, useFocusEffect, useRouter } from 'expo-router'
 import { NeonButton } from '@/components/ui/NeonButton'
@@ -8,6 +8,7 @@ import { useAppearance } from '@/features/appearance/useAppearance'
 import { useAuth } from '@/features/auth/hooks'
 import { RoomCard } from '@/features/rooms/RoomCard'
 import { RoomsEmpty } from '@/features/rooms/RoomsEmpty'
+import { CreateRoomMenu } from '@/features/rooms/CreateRoomMenu'
 import { useRooms } from '@/features/rooms/useRooms'
 import { fontSize, layout, lineWidth, palette, radius, spacing, typeface } from '@/constants/theme'
 import { readable } from '@/utils/color'
@@ -21,6 +22,7 @@ export default function Rooms() {
   const fill = usePanelFill()
   const { session } = useAuth()
   const { rooms, loading, error, refresh } = useRooms(session?.user.id)
+  const [creating, setCreating] = useState(false)
 
   // Text in palette colors is lightened when needed so it reads on every palette.
   const secondaryText = readable(secondary, fill)
@@ -39,8 +41,7 @@ export default function Rooms() {
     }, [refresh])
   )
 
-  // /room/new is a placeholder page until the real create-room form is built.
-  const createRoom = () => router.push('/room/new' as Href)
+  const openCreate = () => setCreating(true)
 
   let body
   if (loading) {
@@ -64,7 +65,7 @@ export default function Rooms() {
       </View>
     )
   } else if (rooms.length === 0) {
-    body = <RoomsEmpty onCreate={createRoom} />
+    body = <RoomsEmpty onCreate={openCreate} />
   } else {
     body = (
       <FlatList
@@ -89,7 +90,7 @@ export default function Rooms() {
         ListFooterComponent={
           <View>
             <Pressable
-              onPress={createRoom}
+              onPress={openCreate}
               accessibilityRole="button"
               accessibilityLabel="Create a room"
               style={[styles.newRoom, { borderColor: secondary }]}
@@ -107,9 +108,16 @@ export default function Rooms() {
 
   return (
     <View style={styles.root}>
-      {/* Faint grid behind everything, so short lists and empty states are not dead space */}
       <PanelGrid />
       {body}
+      <CreateRoomMenu
+        visible={creating}
+        onClose={() => setCreating(false)}
+        onCreated={() => {
+          setCreating(false)
+          refresh()
+        }}
+      />
     </View>
   )
 }

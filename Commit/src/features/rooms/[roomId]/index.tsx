@@ -4,7 +4,7 @@ import { NeonButton } from '@/components/ui/NeonButton'
 import { useAppearance } from '@/features/appearance/useAppearance'
 import { useCabinetTitle } from '@/features/cabinet/useCabinet'
 import { useRoom } from '@/features/rooms/useRoom'
-import { fontSize, layout, palette, spacing } from '@/constants/theme'
+import { fontSize, layout, palette, spacing, typeface } from '@/constants/theme'
 
 // Placeholder room page. The marquee shows the room's name, and the control deck
 // appears at the bottom because this route has a roomId. Replace the body as
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   heading: {
     color: palette.text,
     fontSize: fontSize.title - 8,
-    fontWeight: '700',
+    ...typeface.heading,
     textAlign: 'center',
     marginBottom: spacing.sm,
   },
@@ -73,6 +73,7 @@ const styles = StyleSheet.create({
     color: palette.muted,
     fontSize: 15,
     textAlign: 'center',
+    ...typeface.body,
   },
   back: {
     width: '100%',

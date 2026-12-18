@@ -9,7 +9,7 @@ import { useAppearance } from '@/features/appearance/useAppearance'
 import { useAuth } from '@/features/auth/hooks'
 import { authErrorMessage } from '@/features/auth/errors'
 import { useCooldown } from '@/hooks/useCooldown'
-import { fontSize, layout, palette, spacing } from '@/constants/theme'
+import { fontSize, layout, palette, spacing, typeface } from '@/constants/theme'
 
 const CODE_LENGTH = 6 // must match the OTP length set in Supabase
 const RESEND_SECONDS = 30
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   brand: {
     color: palette.text,
     fontSize: fontSize.brand,
-    fontWeight: '700',
+    ...typeface.heading,
     letterSpacing: 1,
   },
   middle: {
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   title: {
     color: palette.text,
     fontSize: fontSize.title,
-    fontWeight: '700',
+    ...typeface.heading,
     textAlign: 'center',
     marginBottom: spacing.sm,
   },
@@ -209,11 +209,12 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     textAlign: 'center',
     marginBottom: spacing.lg,
+    ...typeface.body,
   },
   // Larger, spaced-out digits for the one-time code
   codeInput: {
     fontSize: 28,
-    fontWeight: '700',
+    fontWeight: 'normal',
     letterSpacing: 10,
   },
   errorSlot: {
@@ -225,6 +226,7 @@ const styles = StyleSheet.create({
     color: palette.danger,
     fontSize: 14,
     textAlign: 'center',
+    ...typeface.body,
   },
   links: {
     flexDirection: 'row',
@@ -233,6 +235,6 @@ const styles = StyleSheet.create({
   },
   link: {
     fontSize: 15,
-    fontWeight: '600',
+    ...typeface.body,
   },
 })

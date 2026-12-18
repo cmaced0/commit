@@ -7,7 +7,7 @@ import { NeonButton } from '@/components/ui/NeonButton'
 import { useAuth } from '@/features/auth/hooks'
 import { authErrorMessage } from '@/features/auth/errors'
 import { formatPhoneInput, toE164 } from '@/utils/phone'
-import { fontSize, layout, palette, spacing } from '@/constants/theme'
+import { fontSize, layout, palette, spacing, typeface } from '@/constants/theme'
 
 export default function Login() {
   const router = useRouter()
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   brand: {
     color: palette.text,
     fontSize: fontSize.brand,
-    fontWeight: '700',
+    ...typeface.heading,
     letterSpacing: 1,
   },
   middle: {
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   title: {
     color: palette.text,
     fontSize: fontSize.title,
-    fontWeight: '700',
+    ...typeface.heading,
     textAlign: 'center',
     marginBottom: spacing.lg,
   },
@@ -138,5 +138,6 @@ const styles = StyleSheet.create({
     color: palette.danger,
     fontSize: 14,
     textAlign: 'center',
+    ...typeface.body,
   },
 })

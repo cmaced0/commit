@@ -1,7 +1,7 @@
 import { ComponentRef, forwardRef, useState } from 'react'
 import { Platform, StyleSheet, TextInput, TextInputProps, TextStyle } from 'react-native'
 import { useAppearance } from '@/features/appearance/useAppearance'
-import { layout, lineWidth, palette, radius, fontSize, spacing } from '@/constants/theme'
+import { layout, lineWidth, palette, radius, fontSize, spacing, typeface } from '@/constants/theme'
 import { glow, withAlpha } from '@/utils/glow'
 
 type Props = TextInputProps & { invalid?: boolean }
@@ -61,5 +61,6 @@ const styles = StyleSheet.create({
     color: palette.text,
     fontSize: fontSize.input,
     textAlign: 'center',
+    ...typeface.body,
   },
 })

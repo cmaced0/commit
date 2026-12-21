@@ -1,5 +1,5 @@
 import { memo, ReactNode, useMemo, useState } from 'react'
-import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native'
+import { LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppearance } from '@/features/appearance/useAppearance'
@@ -21,6 +21,8 @@ type Props = {
   left?: ReactNode // top-left slot (profile button)
   right?: ReactNode // top-right slot (options button)
   deck?: ReactNode // bottom slot (control deck buttons)
+  deckFullBleed?: boolean // deck fills the full width and runs to the bottom of the page
+  onTitlePress?: () => void // makes the title tappable
   children: ReactNode // the center panel
 }
 
@@ -78,7 +80,7 @@ const CabinetLines = memo(function CabinetLines({ path, width, height, color }: 
 //
 // Everything outside the panel is the plain page background. The panel is a normal
 // View with an opaque fill, and one SVG on top draws all the glowing lines.
-export function CabinetFrame({ title, left, right, deck, children }: Props) {
+export function CabinetFrame({ title, left, right, deck, deckFullBleed, onTitlePress, children }: Props) {
   const insets = useSafeAreaInsets()
   const { primary } = useAppearance()
   const panelFill = usePanelFill()
@@ -115,6 +117,18 @@ export function CabinetFrame({ title, left, right, deck, children }: Props) {
   // Marquee and deck content line up with the panel's width, so it never touches a leg
   const slot = g ? { left: g.panel.x + spacing.sm, width: g.panel.w - spacing.sm * 2 } : null
 
+  const titleText = (
+    <Text
+      style={[styles.title, onTitlePress && styles.titleTappable, { textShadowColor: primary }]}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      accessibilityRole={onTitlePress ? undefined : 'header'}
+      maxFontSizeMultiplier={layout.maxFontScale}
+    >
+      {title}
+    </Text>
+  )
+
   return (
     <View style={[styles.root, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View style={styles.column} onLayout={onLayout}>
@@ -129,35 +143,58 @@ export function CabinetFrame({ title, left, right, deck, children }: Props) {
           >
             <View style={styles.marqueeRow}>
               <View style={styles.side}>{left}</View>
-              <Text
-                style={[styles.title, { textShadowColor: primary }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                accessibilityRole="header"
-                maxFontSizeMultiplier={layout.maxFontScale}
-              >
-                {title}
-              </Text>
+               {onTitlePress ? (
+                <Pressable
+                  onPress={onTitlePress}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${title}. Back to your rooms`}
+                  style={(state) => [
+                    styles.titleWrap,
+                    (state.pressed || (state as { hovered?: boolean }).hovered) && { opacity: 0.7 },
+                  ]}
+                >
+                  {titleText}
+                </Pressable>
+              ) : (
+                titleText
+              )}
               <View style={[styles.side, styles.sideRight]}>{right}</View>
             </View>
           </View>
         ) : null}
 
-        {/* Deck content */}
+        {/* Deck content. Full bleed runs from the bottom of the panel to the bottom of the
+            page, across the whole width. Otherwise it sits inside the panel width. */}
         {g && slot ? (
-          <View
-            style={[
-              styles.slot,
-              slot,
-              {
-                top: g.deckZone.top,
-                height: g.deckZone.bottom - g.deckZone.top,
-                justifyContent: 'center',
-              },
-            ]}
-          >
-            {deck}
-          </View>
+          deckFullBleed ? (
+            <View
+              style={[
+                styles.slot,
+                {
+                  left: 0,
+                  width: size.w,
+                  top: g.panel.y + g.panel.h,
+                  height: size.h - (g.panel.y + g.panel.h),
+                },
+              ]}
+            >
+              {deck}
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.slot,
+                slot,
+                {
+                  top: g.deckZone.top,
+                  height: g.deckZone.bottom - g.deckZone.top,
+                  justifyContent: 'center',
+                },
+              ]}
+            >
+              {deck}
+            </View>
+          )
         ) : null}
 
         {/* The page. Always rendered, so the navigator inside never remounts. Until the
@@ -231,6 +268,12 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 12,
   },
+  titleWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
+  },
+  titleTappable: { flex: 0, width: '100%' },
   panel: {
     position: 'absolute',
     overflow: 'hidden',

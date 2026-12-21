@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { NeonButton } from '@/components/ui/NeonButton';
 import { PanelGrid } from '@/components/ui/PanelGrid';
 import { usePanelFill } from '@/components/ui/CabinetFrame';
 import { useAppearance } from '@/features/appearance/useAppearance';
 import { useCabinetTitle } from '@/features/cabinet/useCabinet';
+import { AddPlayerCard } from '@/features/rooms/AddPlayerCard';
 import { PlayerCard } from '@/features/rooms/PlayerCard';
 import { RoomPopup } from '@/features/rooms/RoomPopup';
 import { useRoom } from '@/features/rooms/useRoom';
@@ -40,7 +41,6 @@ export default function RoomFightPage() {
   );
 
   const selected = players.find((p) => p.id === selectedId) ?? null;
-  const linkColor = readable(secondary, fill);
   const headingColor = readable(primary, fill);
 
   if (notFound) {
@@ -62,10 +62,6 @@ export default function RoomFightPage() {
         contentContainerStyle={[styles.scroll, selected && styles.scrollWithBar]}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable onPress={() => router.replace('/')} hitSlop={12} accessibilityRole="link">
-          <Text style={[styles.back, { color: linkColor }]}>‹ Your rooms</Text>
-        </Pressable>
-
         <Text style={[styles.heading, { color: headingColor }]}>Pick a player</Text>
         <Text style={styles.sub}>Choose someone to challenge, or ask them for a reward.</Text>
 
@@ -79,12 +75,13 @@ export default function RoomFightPage() {
             <Text style={styles.message}>{error}</Text>
             <NeonButton label="Try again" variant="secondary" onPress={refresh} />
           </View>
-        ) : players.length === 0 ? (
-          <Text style={styles.message}>
-            You're the only one here so far. Once people join this room, they show up here.
-          </Text>
         ) : (
           <View style={styles.list}>
+            {players.length === 0 && (
+              <Text style={styles.message}>
+                You're the only one here so far. Once people join this room, they show up here.
+              </Text>
+            )}
             {players.map((p) => (
               <PlayerCard
                 key={p.id}
@@ -93,6 +90,8 @@ export default function RoomFightPage() {
                 onPress={() => setSelectedId(p.id === selectedId ? null : p.id)}
               />
             ))}
+            {/* Leads nowhere yet. Later: invite link for owners and admins. */}
+            <AddPlayerCard />
           </View>
         )}
       </ScrollView>
@@ -129,7 +128,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { padding: spacing.md, gap: spacing.sm },
   scrollWithBar: { paddingBottom: 200 },
-  back: { ...typeface.body, fontSize: 15 },
   heading: { ...typeface.heading, fontSize: 26, textAlign: 'center', marginTop: spacing.sm },
   sub: { ...typeface.body, fontSize: 15, color: palette.muted, textAlign: 'center' },
   message: { ...typeface.body, fontSize: fontSize.body, color: palette.text, textAlign: 'center', padding: spacing.md },

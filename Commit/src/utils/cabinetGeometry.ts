@@ -40,7 +40,12 @@ type Point = [number, number]
 // How far past the screen edge the legs are drawn, so the stroke caps are never visible
 const OVERSHOOT = 24
 // Length of the curve where a leg bends away from the panel side
-const BEND = 8
+export const BEND = 8
+
+export function legLean(joinAngle: number): number {
+  const join = Math.min(180, Math.max(130, joinAngle))
+  return ((180 - join) * Math.PI) / 180
+}
 
 const n = (v: number) => v.toFixed(2)
 const pt = ([x, y]: Point) => `${n(x)},${n(y)}`
@@ -64,8 +69,7 @@ export function cabinetGeometry(i: Input): CabinetGeometry {
   const r = Math.max(0, Math.min(i.radius, panelW / 2, panelH / 2))
 
   // 180 would be a straight vertical leg, 130 (the clamp below) is the most lean allowed
-  const join = Math.min(180, Math.max(130, i.joinAngle))
-  const lean = ((180 - join) * Math.PI) / 180
+  const lean = legLean(i.joinAngle)
   const sin = Math.sin(lean)
   const cos = Math.cos(lean)
 

@@ -1,4 +1,4 @@
-import { Stack, useGlobalSearchParams } from 'expo-router'
+import { Stack, useGlobalSearchParams, useRouter } from 'expo-router'
 import { CabinetFrame, usePanelFill } from '@/components/ui/CabinetFrame'
 import { useCabinet } from './useCabinet'
 import { DeckNav } from './DeckNav'
@@ -9,6 +9,7 @@ const DEFAULT_TITLE = 'Challenge Rooms'
 // Puts the cabinet around every page in (tabs). The pages render inside the center
 // panel through a Stack, so back navigation and screen history still work.
 export function Cabinet() {
+  const router = useRouter()
   const { title } = useCabinet()
   const panelFill = usePanelFill()
 
@@ -23,13 +24,15 @@ export function Cabinet() {
       left={<ProfileButton />}
       right={<OptionsButton />}
       deck={roomId ? <DeckNav roomId={roomId} /> : undefined}
+      deckFullBleed={!!roomId}
+      // Inside a room the title is the room name, and tapping it goes back to the rooms page
+      onTitlePress={roomId ? () => router.replace('/') : undefined}
     >
       <Stack
         screenOptions={{
           headerShown: false,
           animation: 'fade',
-
-          contentStyle: {backgroundColor: panelFill}
+          contentStyle: { backgroundColor: panelFill },
         }}
       />
     </CabinetFrame>

@@ -1,5 +1,5 @@
-import { ComingSoon } from '@/features/cabinet/ComingSoon'
+import { RoomPlaceholder } from '@/features/rooms/RoomPlaceholder';
 
-export default function Rewards() {
-  return <ComingSoon title="Rewards" note="Rewards for this room will show up here." />
+export default function RoomRewardsPage() {
+  return <RoomPlaceholder heading="Rewards" note="This room's rewards will live here." />;
 }

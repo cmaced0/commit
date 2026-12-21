@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Href, useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect, useRouter, type Href } from 'expo-router'
 import { NeonButton } from '@/components/ui/NeonButton'
 import { PanelGrid } from '@/components/ui/PanelGrid'
 import { usePanelFill } from '@/components/ui/CabinetFrame'
